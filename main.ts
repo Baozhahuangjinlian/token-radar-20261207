@@ -1,14 +1,16 @@
-// Token Radar — radar-2 entry (Node 22, standard library only).
+// Token Radar — radar-3 entry (Node 22, standard library only).
 //
-// Reads the sealed snapshot from /input/snapshot.json (or --input <file|dir>), scores
-// every rankable pre-token protocol with the fitted model in lib/model.ts, writes the
-// ranked board to /output/board.json, writes the dashboard's data beside the page,
-// copies this repository's dashboard/ and screenshots/ to /output, and writes
-// /output/dossier.json with the vendored make.fun library.
+// Reads the sealed snapshot from /input/snapshot.json (or --input <file|dir>),
+// scores every rankable pre-token protocol with the fitted model in lib/model.ts,
+// writes the ranked board to /output/board.json, writes the dashboard's data
+// beside the page, copies this repository's dashboard/ and screenshots/ to
+// /output, and writes /output/dossier.json with the vendored make.fun library.
 //
 // The dashboard is a static page, no framework and no network: dashboard/index.html,
 // dashboard/app.css and dashboard/app.js read /output/data.js, which this program
-// writes from the same board.
+// writes from the same board. The page refits the curve and the odds in the
+// browser, from the snapshot figures embedded in data.js, and checks the
+// recomputed board against board.json.
 //
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts --input ../input/snapshot.json
@@ -106,8 +108,14 @@ writeFileSync(
   }),
 );
 
+const v = radar.validation;
+const top = board[0]!;
 process.stdout.write(
-  `token radar: ${snapshot.protocols.length} protocols, ${snapshot.watchlist.length} on the watchlist, ${board.length} rows scored (${radar.early_size} early, ${radar.live_size} live set aside)\n` +
-    `token radar: curve log10(mcap) = ${radar.curve.intercept} + ${radar.curve.slope} * log10(tvl) on ${radar.curve.n} peers; held-out miss x${radar.validation.curve_median_miss} (flat 0.25x: x${radar.validation.flat_median_miss}); odds AUC ${radar.validation.odds_auc}\n` +
+  `token radar: ${snapshot.protocols.length} protocols, ${snapshot.watchlist.length} on the watchlist, ${board.length} rows scored (${radar.off_list_size} off-list, ${radar.early_size} early, ${radar.live_size} live set aside)\n` +
+    `token radar: curve log10(mcap) = ${radar.curve.intercept} + ${radar.curve.slope} * log10(tvl) + ${radar.curve.chain_coef} * log10(chains+1) on ${radar.curve.n} priced comps; LOO miss x${v.curve_median_miss}, walk-forward x${v.curve_wf_miss} (flat 0.25x: x${v.flat_median_miss} / x${v.flat_wf_miss})\n` +
+    `token radar: odds ${radar.odds.terms.join(', ')}; ten-fold AUC ${v.odds_auc} Brier ${v.odds_brier}, walk-forward AUC ${v.odds_wf_auc} Brier ${v.odds_wf_brier}, hash-split AUC ${v.odds_hash_auc} Brier ${v.odds_hash_brier}\n` +
+    `token radar: range honesty P25-P75 ${v.range_loo_p50} LOO / ${v.range_wf_p50} WF (stated 0.50), P10-P90 ${v.range_loo_p80} LOO / ${v.range_wf_p80} WF (stated 0.80)\n` +
+    `token radar: terms kept value ${v.value_kept}/${v.value_tried}, odds ${v.odds_kept}/${v.odds_tried}; farm ${radar.farm_counts.farm} / marginal ${radar.farm_counts.marginal} / skip ${radar.farm_counts.skip} at $${radar.farm_ticket_usd} over ${radar.farm_weeks} weeks\n` +
+    `token radar: #1 ${top.slug} $${top.implied_value_usd} (fitted $${top.fitted_value_usd} x odds ${top.token_odds}); checksum ${radar.checksum}; implied total $${radar.implied_total_usd}\n` +
     `token radar: wrote ${join(out, 'board.json')}, ${join(out, 'data.js')}, ${join(out, 'dashboard')} (${dashFiles.length} files), ${join(out, 'screenshots')} (${shots.length} images) and ${join(out, 'dossier.json')}\n`,
 );
