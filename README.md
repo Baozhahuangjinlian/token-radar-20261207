@@ -8,25 +8,43 @@ Token launch radar for make.fun's token-radar-01 bounty ($1,325 in USDC). It rea
 DefiLlama snapshot of 758 protocols and answers one question: which pre-token protocol is
 worth farming next, and what do I do about it?
 
-The board ranks 198 pre-token protocols — the whole 40-protocol watchlist plus 158 early
-finds below the $50M floor — by the expected value of their launch:
+The board ranks 198 pre-token protocols — the whole 40-protocol watchlist plus 138 early
+finds below the $50M floor and 20 off-list above it — by the expected value of their launch:
 
 - **Fitted token value.** A Huber-robust log-log regression of market cap on TVL, fitted on
-  the 128 live-token peers that carry both figures: `log10(mcap) = a + b × log10(TVL)`,
-  plus a shrunken category-median residual and a damped 7-day growth factor. On the held-out
-  half of the peers it misses by ×3.8 (the starter's flat 0.25× TVL misses by ×5.5).
-- **Token odds.** A logistic fit on all 758 protocols: P(records a token | log TVL, age,
-  chain count, category token rate, 7-day growth). Age carries it — 33% of protocols under
-  a year old record a token, 80% of those over four years do. Held-out AUC 0.74. The odds
-  are the peers' cross-sectional record, never a prediction of an issuance date.
+  the 94 priced comps that trade in the same regime (bridges, CEX, liquid staking and
+  restaking set aside, never fitted on):
+  `log10(mcap) = 3.9322 + 0.4185 × log10(TVL) − 0.2107 × log10(chains+1)`.
+  Held-out median miss ×3.39 leave-one-out and ×2.16 walk-forward (the starter's flat
+  0.25× TVL misses by ×4.34 / ×6.54). Five extra terms were tried; only the chain count
+  survived both held-out tests. The value band is predictive — each bootstrap draw adds a
+  residual sampled from that refit's own peers — and holds 50% / 78% leave-one-out against
+  its stated 50% / 80%.
+- **Token odds.** A logistic fit on all 758 protocols: P(records a token | no-token age,
+  category token rate, 7-day growth, chain count, chain token rate, brand token rate,
+  named for its own chain, brand size). Fourteen candidates were tried in order and eight
+  kept, each only because it lowered the Brier score on both held-out tests — ten-fold
+  cross-validation and a walk-forward over listing dates. Age carries it — 33% of protocols
+  under a year old record a token, 79% of those over three years do — and the brand term
+  carries the rest. Held-out AUC 0.800 / Brier 0.185 ten-fold, AUC 0.845 / Brier 0.134
+  walk-forward. Size alone barely matters; log TVL is tried and not kept. The odds are the
+  peers' cross-sectional record, never a prediction of an issuance date.
 - **Expected value = fitted value × odds.** Each row also shows its bootstrap rank range
-  (200 seeded resamples of the peers) and a costed six-step farm plan with capital, gas
-  and time.
+  (200 seeded resamples of the comps), its P25–P75 implied-value band, and a costed
+  six-step farm plan with capital, gas and time.
 
-The dashboard is a static page with no network: a fitted-curve scatter, a sortable and
-filterable board, a detail view per protocol with its model breakdown and farm plan, the
-live-token set aside, a method-and-ledger page accounting for all 758 protocols, and a
-what-if panel that re-ranks the board live from the same snapshot figures.
+The dashboard is a static page with no network, and it refits the curve and the odds in
+the browser from the same snapshot figures — the green strip at the top of the accounting
+card recomputes all 198 rows here and checks them against board.json (worst refit gap
+0.00%). It shows the out-of-sample evidence for every term: value and odds ladders with a
+placebo term fitted and rejected on each, the range-honesty panel, a fitted-curve scatter,
+a sortable and filterable board with a farm sandbox (ticket, drop share, weeks) that
+recomputes every verdict live, a detail view per protocol with its model breakdown and
+farm plan, the live-token set aside, and a method-and-ledger page accounting for all 758
+protocols. Farm economics are pro-rata: (ticket / TVL) of 7.5% of the expected launch
+value, gas priced at the cheapest chain's typical fee, six transactions; the T-bill carry
+(4% a year) is a separate hurdle, not hidden in the net. At a $5,000 ticket over 12 weeks:
+37 FARM, 111 MARGINAL, 50 SKIP.
 
 ## Run it
 
