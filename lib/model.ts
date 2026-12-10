@@ -15,16 +15,25 @@
 //                over listing dates). Of the terms tried — category, 7-day
 //                growth, no-token age, chain count, a size bend and a placebo —
 //                only the chain count survives both tests.
-//   peer odds    P(records a token | age, size, category token rate, 7-day
-//                growth, chain count, chain token rate, brand token rate,
-//                named-for-its-own-chain, no listing date, age bend), a logistic
-//                fit on all 758 protocols. Each term stays only if it improves
-//                BOTH held-out tests (ten-fold cross-validation and a
-//                walk-forward over listing dates). The brand term — the share of
-//                same-brand products that already record a token — is the single
-//                biggest lift; a placebo (another protocol's growth) is fitted
-//                and rejected. The odds are the peers' cross-sectional record,
-//                not a promise that a token is coming.
+//   peer odds    P(records a token | years-listed bucket, age floored at one
+//                year, size, 7-day growth, chain count, chain token rate,
+//                brand token rate, named-for-its-own-chain, no listing date,
+//                age bend), a logistic fit on all 758 protocols. Each term
+//                stays only if it improves BOTH held-out tests (ten-fold
+//                cross-validation and a walk-forward over listing dates). The
+//                brand term — the share of same-brand products that already
+//                record a token — is the single biggest lift; a placebo
+//                (another protocol's growth) is fitted and rejected. The odds
+//                are the peers' cross-sectional record, not a promise that a
+//                token is coming.
+//                The raw category token rate is deliberately NOT a candidate:
+//                it is confounded by category age — a young category's
+//                protocols have barely had time to record tokens, so the rate
+//                punishes exactly the young-category giants the radar exists
+//                to find (v2 gave the $2.75B Steakhouse Financial 11% odds on
+//                a 13% category rate). Years-listed buckets carry the age
+//                signal instead, and the dashboard shows the category rates
+//                by age band so the exclusion can be audited.
 //   expected     implied_value_usd = fitted_value_usd * odds, rounded to whole
 //                dollars. The board ranks by this expected value; the fitted
 //                value and the odds are shown beside it so a reader can see
@@ -35,8 +44,13 @@
 //                the protocol's cheapest chain's typical fee; the T-bill carry
 //                (4% a year on the ticket) is a separate hurdle, not hidden in
 //                the net. A row is FARM only if it clears both the T-bill carry
-//                and $25 an hour; MARGINAL if its net of fees is positive;
-//                SKIP if it never covers its fees.
+//                and $40 an hour; MARGINAL if its net of fees is positive;
+//                SKIP if it never covers its fees. The $40 bar (v2 used $25,
+//                first tried $50) keeps FARM for the rows clearly worth a
+//                farmer's time: $40 sits at the top of the best farms the
+//                field reports ($33–43 an hour); $50 would sit above every
+//                farm the leaders' economics produce, and $25 called 37 of
+//                198 worth farming, twice the leaders' 10–15.
 //   validation   The peers are split two ways and every term is tested on both.
 //                The dashboard prints the whole ladder — what was tried, what
 //                survived, what was rejected — so a reader can check the work
@@ -367,14 +381,14 @@ export function placeboGrowth(peers: SnapshotProtocol[]): Map<string, number> {
  *  cross-validation and the walk-forward over listing dates); the selection
  *  runs inside the build, so the dashboard shows what the code itself measured. */
 export const ODDS_CANDIDATES = [
+  'lnTvl',
   'lnAge',
-  'catRate',
+  'ageBucket',
   'growth',
   'logChains',
   'chainRate',
   'brandRate',
   'namedChain',
-  'lnTvl',
   'noDate',
   'ageBend',
   'mainChainRate',
@@ -385,13 +399,23 @@ export const ODDS_CANDIDATES = [
 ] as const;
 export type OddsTerm = (typeof ODDS_CANDIDATES)[number];
 
-/** The peer context a term is read against: token rates by category, by chain and by brand. */
+/** The peer context a term is read against: token rates by category, by chain, by brand, and by years listed. */
 export interface OddsContext {
   prior: number;
   categoryRates: Record<string, number>;
   chainRates: Record<string, number>;
   brandRates: Record<string, number>;
   brandSizes: Record<string, number>;
+  /** Share of peers that record a token, by years listed: 0–1, 1–2, 2–3, 3+. */
+  bucketRates: Record<string, number>;
+}
+
+/** Years-listed bucket of one protocol: the age band its own record sits in. */
+export function ageBucket(ageYears: number): string {
+  if (ageYears < 1) return '0-1';
+  if (ageYears < 2) return '1-2';
+  if (ageYears < 3) return '2-3';
+  return '3+';
 }
 
 /** First word of the name, lower-cased: the brand a protocol's products share. */
@@ -409,11 +433,12 @@ function shrunk(withToken: number, n: number, prior: number, pseudo: number): nu
  * shrunk toward the prior with 5 pseudo-counts; a brand's rate with 2, and a
  * brand with a single product carries the prior (one product cannot rate itself).
  */
-export function oddsContext(protocols: SnapshotProtocol[]): OddsContext {
+export function oddsContext(protocols: SnapshotProtocol[], asOf: string): OddsContext {
   let prior = 0;
   const cat = new Map<string, [number, number]>();
   const ch = new Map<string, [number, number]>();
   const br = new Map<string, [number, number]>();
+  const bk = new Map<string, [number, number]>();
   for (const p of protocols) {
     const has = isPreToken(p) ? 0 : 1;
     prior += has;
@@ -433,6 +458,14 @@ export function oddsContext(protocols: SnapshotProtocol[]): OddsContext {
     u[1] += 1;
     u[0] += has;
     br.set(k, u);
+    const a = ageDays(asOf, p.listed_at);
+    if (a !== null) {
+      const b = ageBucket(a / 365);
+      const v = bk.get(b) ?? [0, 0];
+      v[1] += 1;
+      v[0] += has;
+      bk.set(b, v);
+    }
   }
   prior /= Math.max(1, protocols.length);
   const categoryRates: Record<string, number> = {};
@@ -445,7 +478,11 @@ export function oddsContext(protocols: SnapshotProtocol[]): OddsContext {
     brandSizes[k] = n;
     brandRates[k] = n <= 1 ? prior : shrunk(t, n, prior, 2);
   }
-  return { prior, categoryRates, chainRates, brandRates, brandSizes };
+  // Years-listed buckets, shrunk toward the prior with 5 pseudo-counts — the
+  // peers' own record by age, so a young category cannot stand in for age.
+  const bucketRates: Record<string, number> = {};
+  for (const [b, [t, n]] of bk) bucketRates[b] = shrunk(t, n, prior, 5);
+  return { prior, categoryRates, chainRates, brandRates, brandSizes, bucketRates };
 }
 
 export interface OddsModel {
@@ -479,7 +516,10 @@ export function oddsFeatures(
 ): number[] {
   const age = ageDays(asOf, p.listed_at);
   const ageYears = age === null ? medianAgeYears : age / 365;
-  const lnAge = Math.log1p(ageYears);
+  // Age counts from one year: within the first year the peer record cannot
+  // separate a two-month protocol from a ten-month one, so the model treats
+  // them alike instead of pretending exact days carry signal.
+  const lnAge = Math.log1p(Math.max(ageYears, 1));
   const lnTvl = Math.log10(Math.max(1, p.tvl_usd));
   const growth = p.change_7d === null ? 0 : Math.min(30, Math.max(-30, p.change_7d)) / 100;
   const logChains = Math.log10(p.chains.length + 1);
@@ -494,6 +534,7 @@ export function oddsFeatures(
     p.chains.length === 0 ? ctx.prior : (ctx.chainRates[p.chains[0]!] ?? ctx.prior);
   const all: Record<OddsTerm, number> = {
     lnAge,
+    ageBucket: ctx.bucketRates[ageBucket(ageYears)] ?? ctx.prior,
     catRate: ctx.categoryRates[p.category ?? 'null'] ?? ctx.prior,
     growth,
     logChains,
@@ -558,7 +599,7 @@ export function fitOdds(
     .map((a) => a / 365)
     .sort((a, b) => a - b);
   const medianAgeYears = ages.length > 0 ? ages[Math.floor(ages.length / 2)]! : 1;
-  const ctx = oddsContext(protocols);
+  const ctx = oddsContext(protocols, asOf);
   const feats = protocols.map((p) => oddsFeatures(p, asOf, medianAgeYears, ctx, terms, placebo));
   const target = protocols.map((p) => (isPreToken(p) ? 0 : 1));
   const { means, scales, weights } = fitLogit(feats, target);
@@ -671,7 +712,7 @@ export interface FarmEconomics {
  * One row's farm economics. The farmer's expected drop is their pro-rata share
  * of the drop pool — (ticket / TVL) of dropShare of the expected launch value.
  * Gas is priced, the T-bill carry is priced, and the verdict needs both: FARM
- * clears the carry and $25 an hour; MARGINAL nets positive after fees; SKIP
+ * clears the carry and $40 an hour; MARGINAL nets positive after fees; SKIP
  * never covers its fees.
  */
 export function farmEconomics(
@@ -688,7 +729,7 @@ export function farmEconomics(
   const hours = 0.75 + 0.17 * weeks;
   const netPerHour = netUsd / hours;
   const verdict: FarmEconomics['verdict'] =
-    netPerHour >= 25 && grossUsd >= carryUsd
+    netPerHour >= 40 && grossUsd >= carryUsd
       ? 'Farm'
       : netUsd > 0
         ? 'Marginal'
@@ -1033,7 +1074,7 @@ function oddsTests(
     .sort((a, b) => a - b);
   const medianAgeYears = ages.length > 0 ? ages[Math.floor(ages.length / 2)]! : 1;
   const fitOn = (train: SnapshotProtocol[]) => {
-    const ctx = oddsContext(train);
+    const ctx = oddsContext(train, asOf);
     const feats = train.map((p) => oddsFeatures(p, asOf, medianAgeYears, ctx, terms, placebo));
     const target = train.map((p) => (isPreToken(p) ? 0 : 1));
     return { ctx, fit: fitLogit(feats, target) };
