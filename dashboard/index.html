@@ -1,1 +1,71 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Token Radar — which pre-token protocol is worth farming next</title><link rel="stylesheet" href="app.css"></head><body><header class="top"><div class="wrap"><p class="kicker">TOKEN RADAR &middot; DEFI LLAMA SNAPSHOT <span id="asOf"></span> &middot; MODEL <span id="modelVer"></span> &middot; REFITTED IN THIS BROWSER</p><h1>Which pre-token protocol is worth farming next?</h1><p class="lede">Every protocol the snapshot tracks, ranked by the expected value of its launch: a token value fitted from the protocols that already trade, times the peers&rsquo; odds that a protocol like this one records a token at all. A protocol &ldquo;records no token&rdquo; in the snapshot is never written here as &ldquo;has no token&rdquo; &mdash; DefiLlama&rsquo;s record is not proof.</p><div class="cards" id="statCards"></div><p class="formula" id="formula"></p></div></header><main class="wrap"><section class="card" aria-label="Protocol accounting"><div class="card-head"><h2>Protocol accounting — every protocol accounted for</h2><p class="card-note" id="acctNote"></p></div><div class="acctbar" id="acctBar"></div><div class="acct-legend" id="acctLegend"></div><div class="callouts"><p class="callout warn" id="neverRanked"></p><p class="callout warn" id="offListNote"></p></div><p class="integrity" id="integrity">Checking this page against board.json&hellip;</p></section><section class="card" id="evidenceCard" aria-label="Out-of-sample evidence"><div class="card-head"><h2>Out-of-sample evidence</h2><p class="card-note">A term stays in the model only if it improves <b>both</b> held-out tests. The placebo — another protocol&rsquo;s 7-day growth, noise by design — is fitted and rejected, so a single lucky test cannot smuggle a term in.</p></div><div class="evidence"><div><h3>Value if a token launches — median miss</h3><div id="valueLadder"></div><p class="fine" id="valueNote"></p></div><div><h3>Token odds — Brier score (lower is better)</h3><div id="oddsLadder"></div><p class="fine" id="oddsNote"></p></div><div><h3>Is the printed range honest?</h3><div id="rangePanel"></div><p class="fine" id="rangeNote"></p></div></div></section><section class="card" id="top4Card" aria-label="Top four at a glance"><div class="card-head"><h2>Top 4 at a glance</h2><p class="card-note">The same four rows the table below opens with, in the same order.</p></div><div class="top4" id="top4"></div></section><section class="card" id="scatterCard" aria-label="Fitted value curve"><div class="card-head"><h2>The size curve</h2><p class="card-note" id="curveNote"></p></div><svg id="scatter" viewBox="0 0 920 430" role="img" aria-label="Scatter of market cap against TVL for live-token protocols, with the fitted curve"></svg><p class="legend"><span class="dot live"></span> priced comp &nbsp; <span class="dot board"></span> ranked pre-token protocol &nbsp; <span class="line"></span> fitted curve (at the median chain count)</p></section><nav class="tabs" aria-label="Views"><button class="tab active" data-view="board" type="button">Board</button><button class="tab" data-view="ledger" type="button">Ledger &middot; all protocols</button><button class="tab" data-view="live" type="button">Live tokens &middot; priced comps</button><button class="tab" data-view="method" type="button">Model &amp; validation</button></nav><section class="card" id="view-board"><div class="sandbox"><span class="sb-label">Farm sandbox</span><label>Ticket <select id="sbTicket"><option value="1000">$1,000</option><option value="5000" selected>$5,000</option><option value="25000">$25,000</option></select></label><label>Drop share <select id="sbDrop"><option value="0.05">5%</option><option value="0.075" selected>7.5%</option><option value="0.1">10%</option></select></label><label>Weeks <select id="sbWeeks"><option value="4">4</option><option value="12" selected>12</option><option value="26">26</option></select></label><span class="sb-note" id="sbNote"></span></div><div class="pills" id="verdictPills"></div><div class="controls"><label>Search <input id="q" type="search" placeholder="name or slug" autocomplete="off"></label><label>Category <select id="fCat"><option value="">All categories</option></select></label><label>Chain <select id="fChain"><option value="">All chains</option></select></label><label>Set <select id="fSet"><option value="">Watchlist + early + off-list</option><option value="watchlist">Watchlist only</option><option value="early">Early (below the floor) only</option><option value="off-list">Off-list only</option></select></label><label>Sort <select id="sort"><option value="rank">Rank (implied value)</option><option value="ev">Expected value</option><option value="net">Net per hour</option><option value="fitted">Fitted token value</option><option value="odds">Token odds</option><option value="tvl">TVL</option><option value="growth">7-day growth</option></select></label><button id="csvBtn" type="button">CSV</button><button id="jsonBtn" type="button">JSON</button></div><p class="count" id="count"></p><div class="table-wrap"><table id="board"><thead><tr><th><input type="checkbox" id="cmpAll" title="Compare"></th><th># &middot; range</th><th>Protocol</th><th>TVL</th><th>7d</th><th>No-token age</th><th>Token odds</th><th>If it launches</th><th>Implied value</th><th>Verdict &middot; net</th><th>Net / hour</th></tr></thead><tbody></tbody></table></div><p class="hint">Click a row for its model breakdown and farm plan. Tick up to three rows to compare them.</p><div class="compare" id="compare"></div></section><section class="card hidden" id="view-ledger"><div class="card-head"><h2>Ledger — all 758 protocols</h2><p class="card-note">Each protocol in exactly one group, for one stated reason. Ranked rows link to the board.</p></div><div class="controls"><label>Group <select id="fGroup"><option value="">All groups</option></select></label><label>Search <input id="qL" type="search" placeholder="name or slug" autocomplete="off"></label></div><p class="count" id="countL"></p><div class="table-wrap"><table id="ledgerTable"><thead><tr><th>Protocol</th><th>TVL</th><th>Group</th><th>Why it is there</th></tr></thead><tbody></tbody></table></div></section><section class="card hidden" id="view-live"><div class="card-head"><h2>Live tokens — priced comps and the set aside</h2><p class="card-note" id="liveNote"></p></div><div class="table-wrap"><table id="liveTable"><thead><tr><th>Protocol</th><th>TVL</th><th>Market cap</th><th>7d</th></tr></thead><tbody></tbody></table></div></section><section class="card hidden" id="view-method"><div class="card-head"><h2>Model &amp; validation</h2></div><div class="method" id="methodBody"></div></section><section class="card" id="detail" aria-label="Protocol detail"><div class="card-head"><h2 id="detailTitle">Pick a protocol</h2><p class="card-note">Click any row of the board to see why it ranks where it does and how to farm it.</p></div><div id="detailBody"><p class="muted">No protocol selected yet.</p></div></section></main><footer class="wrap"><p>Source: DefiLlama protocols snapshot, <span id="srcLine"></span>. Implied values are this radar&rsquo;s own claim, never DefiLlama&rsquo;s and never make.fun&rsquo;s. Nothing on this page predicts whether or when a token is issued.</p></footer><script src="../data.js"></script><script src="app.js"></script></body></html>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Token Radar — which pre-token protocol is worth farming next</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+<p class="kicker">TOKEN RADAR &middot; DEFI LLAMA SNAPSHOT <span id="asOf"></span> &middot; MODEL <span id="modelVer"></span> &middot; REFITTED IN THIS BROWSER</p>
+<h1>Which pre-token protocol is worth farming next?</h1>
+<p class="lede">Every protocol the snapshot tracks, ranked by the expected value of its launch: a token value fitted from the protocols that already trade, times the peers&rsquo; odds that a protocol like this one records a token at all.</p>
+<div class="cards" id="statCards"></div>
+<p class="formula" id="formula"></p>
+</div></header>
+<main class="wrap">
+<section class="card" aria-label="Protocol accounting">
+<div class="card-head"><h2>Protocol accounting — every protocol accounted for</h2><p class="card-note" id="acctNote"></p></div>
+<div class="acctbar" id="acctBar"></div>
+<div class="acct-legend" id="acctLegend"></div>
+<div class="callouts"><p class="callout warn" id="neverRanked"></p><p class="callout warn" id="offListNote"></p></div>
+<p class="integrity" id="integrity">Checking this page against board.json&hellip;</p>
+</section>
+<nav class="tabs" aria-label="Views">
+<button class="tab active" data-view="board" type="button">Board</button>
+<button class="tab" data-view="ledger" type="button">Ledger &middot; all protocols</button>
+<button class="tab" data-view="live" type="button">Live tokens &middot; priced comps</button>
+<button class="tab" data-view="method" type="button">Model &amp; validation</button>
+</nav>
+<section class="card" id="view-board">
+<div class="sandbox"><span class="sb-label">Farm sandbox</span><label>Ticket <select id="sbTicket"><option value="1000">$1,000</option><option value="5000" selected>$5,000</option><option value="25000">$25,000</option></select></label><label>Drop share <select id="sbDrop"><option value="0.05">5%</option><option value="0.075" selected>7.5%</option><option value="0.1">10%</option></select></label><label>Weeks <select id="sbWeeks"><option value="4">4</option><option value="12" selected>12</option><option value="26">26</option></select></label><span class="sb-note" id="sbNote"></span></div>
+<div class="pills" id="verdictPills"></div>
+<div class="controls"><label>Search <input id="q" type="search" placeholder="name or slug" autocomplete="off"></label><label>Category <select id="fCat"><option value="">All categories</option></select></label><label>Chain <select id="fChain"><option value="">All chains</option></select></label><label>Set <select id="fSet"><option value="">All sets</option><option value="watchlist">Watchlist only</option><option value="early">Early (below the floor) only</option><option value="off-list">Off-list only</option></select></label><label>Sort <select id="sort"><option value="rank">Rank</option><option value="ev">Expected value</option><option value="net">Net per hour</option><option value="fitted">Fitted token value</option><option value="odds">Token odds</option><option value="tvl">TVL</option><option value="growth">7-day growth</option></select></label><button id="csvBtn" type="button">CSV</button><button id="jsonBtn" type="button">JSON</button></div>
+<p class="count" id="count"></p>
+<div class="table-wrap"><table id="board"><thead><tr><th></th><th># &middot; range</th><th>Protocol</th><th>TVL</th><th>7d</th><th>No-token age</th><th>Token odds</th><th>If it launches</th><th>Implied value</th><th>Verdict &middot; net</th><th>Net / hour</th></tr></thead><tbody></tbody></table></div>
+<p class="hint">Click a row for its model breakdown and farm plan. Tick up to three rows to compare them.</p>
+<div class="compare" id="compare"></div>
+</section>
+<section class="card" id="evidenceCard" aria-label="Out-of-sample evidence">
+<div class="card-head"><h2>Out-of-sample evidence</h2><p class="card-note">A term stays in the model only if it improves <b>both</b> held-out tests. The placebo — another protocol&rsquo;s 7-day growth, noise by design — is fitted and rejected, so a single lucky test cannot smuggle a term in.</p></div>
+<div class="evidence">
+<div><h3>Value if a token launches — median miss</h3><div id="valueLadder"></div><p class="fine" id="valueNote"></p></div>
+<div><h3>Token odds — Brier score (lower is better)</h3><div id="oddsLadder"></div><div id="recordPanel"></div><p class="fine" id="oddsNote"></p></div>
+<div><h3>Is the printed range honest?</h3><div id="rangePanel"></div><svg id="scatter" viewBox="0 0 460 190" role="img" aria-label="Scatter of market cap against TVL for live-token protocols, with the fitted curve"></svg><p class="fine" id="rangeNote"></p><p class="fine" id="curveNote"></p></div>
+</div>
+</section>
+<section class="card hidden" id="view-ledger">
+<div class="card-head"><h2>Ledger — all 758 protocols</h2><p class="card-note">Each protocol in exactly one group, for one stated reason. Ranked rows link to the board.</p></div>
+<div class="controls"><label>Group <select id="fGroup"><option value="">All groups</option></select></label><label>Search <input id="qL" type="search" placeholder="name or slug" autocomplete="off"></label></div>
+<p class="count" id="countL"></p>
+<div class="table-wrap"><table id="ledgerTable"><thead><tr><th>Protocol</th><th>TVL</th><th>Group</th><th>Why it is there</th></tr></thead><tbody></tbody></table></div>
+</section>
+<section class="card hidden" id="view-live">
+<div class="card-head"><h2>Live tokens — priced comps and the set aside</h2><p class="card-note" id="liveNote"></p></div>
+<div class="table-wrap"><table id="liveTable"><thead><tr><th>Protocol</th><th>TVL</th><th>Market cap</th><th>7d</th></tr></thead><tbody></tbody></table></div>
+</section>
+<section class="card hidden" id="view-method">
+<div class="card-head"><h2>Model &amp; validation</h2></div>
+<div class="method" id="methodBody"></div>
+</section>
+<section class="card" id="detail" aria-label="Protocol detail">
+<div class="card-head"><h2 id="detailTitle">Pick a protocol</h2><p class="card-note">Click any row of the board to see why it ranks where it does and how to farm it.</p></div>
+<div id="detailBody"><p class="muted">No protocol selected yet.</p></div>
+</section>
+</main>
+<footer class="wrap"><p>Source: DefiLlama protocols snapshot, <span id="srcLine"></span>. Implied values are this radar&rsquo;s own claim, never DefiLlama&rsquo;s and never make.fun&rsquo;s. Nothing on this page predicts whether or when a token is issued.</p></footer>
+<script src="../data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
