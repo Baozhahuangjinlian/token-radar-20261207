@@ -20,15 +20,17 @@ finds below the $50M floor and 20 off-list above it — by the expected value of
   survived both held-out tests. The value band is predictive — each bootstrap draw adds a
   residual sampled from that refit's own peers — and holds 50% / 78% leave-one-out against
   its stated 50% / 80%.
-- **Token odds.** A logistic fit on all 758 protocols: P(records a token | no-token age,
-  category token rate, 7-day growth, chain count, chain token rate, brand token rate,
-  named for its own chain, brand size). Fourteen candidates were tried in order and eight
+- **Token odds.** A logistic fit on all 758 protocols: P(records a token | size, no-token
+  age floored at one year, years-listed bucket, chain token rate, brand token rate,
+  named for its own chain, brand size). Fourteen candidates were tried in order and seven
   kept, each only because it lowered the Brier score on both held-out tests — ten-fold
-  cross-validation and a walk-forward over listing dates. Age carries it — 33% of protocols
-  under a year old record a token, 79% of those over three years do — and the brand term
-  carries the rest. Held-out AUC 0.800 / Brier 0.185 ten-fold, AUC 0.845 / Brier 0.134
-  walk-forward. Size alone barely matters; log TVL is tried and not kept. The odds are the
-  peers' cross-sectional record, never a prediction of an issuance date.
+  cross-validation and a walk-forward over listing dates. Size (log TVL) is tried first
+  and kept; age carries it — 32% of protocols under a year old record a token, 79% of
+  those over three years do — and the brand term carries the rest. Held-out AUC 0.759 /
+  Brier 0.202 ten-fold, AUC 0.733 / Brier 0.166 walk-forward. The raw category rate is
+  deliberately not a candidate: it is confounded by category age, so it punishes exactly
+  the young-category giants the radar exists to find. The odds are the peers'
+  cross-sectional record, never a prediction of an issuance date.
 - **Expected value = fitted value × odds.** Each row also shows its bootstrap rank range
   (200 seeded resamples of the comps), its P25–P75 implied-value band, and a costed
   six-step farm plan with capital, gas and time.
@@ -44,7 +46,7 @@ farm plan, the live-token set aside, and a method-and-ledger page accounting for
 protocols. Farm economics are pro-rata: (ticket / TVL) of 7.5% of the expected launch
 value, gas priced at the cheapest chain's typical fee, six transactions; the T-bill carry
 (4% a year) is a separate hurdle, not hidden in the net. At a $5,000 ticket over 12 weeks:
-37 FARM, 111 MARGINAL, 50 SKIP.
+15 FARM, 154 MARGINAL, 29 SKIP. FARM clears the carry and $40 an hour.
 
 ## Run it
 
