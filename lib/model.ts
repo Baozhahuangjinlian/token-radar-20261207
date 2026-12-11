@@ -1,5 +1,6 @@
-// Token Radar — radar-4 model (written fresh for token-radar-01, 2026-12-09;
-// v5 2026-12-11: the chain-count term is capped at three chains).
+// Token Radar — radar-5 model (written fresh for token-radar-01, 2026-12-09;
+// v6 2026-12-11: peer odds refitted on the dated peers that could rank or
+// already record a token).
 //
 // The board ranks the pre-token protocols the snapshot can see, by the expected value
 // of their launch: a fitted token value times the peers' odds that a protocol like
@@ -25,23 +26,22 @@
 //                fitted values barely move under a consistent capped refit —
 //                the coefficient absorbs the cap — so there is no board gain
 //                to buy with a worse walk-forward. The cap is NOT in v5.)
-//   peer odds    P(records a token | age, size, category token rate, 7-day
-//                growth, chain count, chain token rate, brand token rate,
-//                named-for-its-own-chain, no listing date, age bend, category
-//                rate x size), a logistic fit on all 758 protocols. Each term
-//                stays only if it improves BOTH held-out tests (ten-fold
-//                cross-validation and a walk-forward over listing dates). The
-//                brand term — the share of same-brand products that already
-//                record a token — is the single biggest lift; a placebo
-//                (another protocol's growth) is fitted and rejected. The
-//                category-rate-x-size interaction is the v5 addition: a
-//                category's token rate pulls less hard on a big protocol than
-//                on a small one, so a $2.75B giant in a young category is not
-//                written off by its category's youth alone. It is kept only
-//                because it lowers the Brier on BOTH held-out tests
-//                (ten-fold 0.1847 vs 0.1849, walk-forward 0.1304 vs 0.1335).
-//                The odds are the peers' cross-sectional record, not a
-//                promise that a token is coming.
+//   peer odds    P(records a token | years listed, size, 7-day growth,
+//                category offset, a same-brand sibling already recording a
+//                token, brand size), a logistic fit on the 518 dated peers
+//                that could rank or already record a token (327 record one).
+//                Bridges, CEX and staking forms are not peers a board row
+//                could become, and undated rows carry no age record, so
+//                neither trains the odds. Each term stays only if it
+//                improves BOTH held-out tests (ten-fold cross-validation
+//                and a walk-forward over listing dates); the sibling term
+//                is the single biggest lift, and a placebo (another
+//                protocol's growth) is fitted and rejected. The category
+//                offset is the category's token rate as a shrunken
+//                log-odds difference from the peer base rate, read from
+//                the training peers only in every held-out test. The odds
+//                are the peers' cross-sectional record, not a promise that
+//                a token is coming.
 //   expected     implied_value_usd = fitted_value_usd * odds, rounded to whole
 //                dollars. The board ranks by this expected value; the fitted
 //                value and the odds are shown beside it so a reader can see
@@ -86,7 +86,7 @@ export interface Snapshot {
   watchlist: string[];
 }
 
-export const MODEL_VERSION = 'radar-4';
+export const MODEL_VERSION = 'radar-5';
 
 /** Deterministic PRNG (mulberry32) so two runs of main.ts write the same bytes. */
 export function mulberry32(seed: number): () => number {
@@ -175,6 +175,14 @@ export function pricedComps(snapshot: Snapshot): SnapshotProtocol[] {
 export function livePeers(snapshot: Snapshot): SnapshotProtocol[] {
   return snapshot.protocols.filter(
     (p) => p.mcap_usd !== null && p.mcap_usd > 0 && p.tvl_usd > 0,
+  );
+}
+
+/** The peers the odds are fitted on: dated, and either rankable or already
+ * recording a token — the record a board row is read against. */
+export function oddsPeers(snapshot: Snapshot): SnapshotProtocol[] {
+  return snapshot.protocols.filter(
+    (p) => p.listed_at !== null && (isRankable(p) || !isPreToken(p)),
   );
 }
 
@@ -376,7 +384,7 @@ export function placeboGrowth(peers: SnapshotProtocol[]): Map<string, number> {
 
 // ---------------------------------------------------------------------------
 // Peer odds: P(records a token | the peers' record), logistic, fitted on all
-// 758 protocols by plain gradient descent. Deterministic, no libraries.
+// 518 dated peers by plain gradient descent. Deterministic, no libraries.
 // ---------------------------------------------------------------------------
 
 /** The odds candidates, in the order the ladder tries them. A term is kept only
@@ -384,18 +392,21 @@ export function placeboGrowth(peers: SnapshotProtocol[]): Map<string, number> {
  *  cross-validation and the walk-forward over listing dates); the selection
  *  runs inside the build, so the dashboard shows what the code itself measured. */
 export const ODDS_CANDIDATES = [
+  'yearsAge',
+  'lnTvl',
+  'growthPp',
+  'catOff',
+  'sibAny',
+  'yieldFam',
+  'logChains',
+  'brandSize',
   'lnAge',
   'catRate',
   'growth',
-  'logChains',
   'chainRate',
-  'brandRate',
   'namedChain',
-  'lnTvl',
-  'noDate',
-  'ageBend',
   'mainChainRate',
-  'brandSize',
+  'ageBend',
   'tvlPerChain',
   'sizeAge',
   'catTvl',
@@ -410,6 +421,10 @@ export interface OddsContext {
   chainRates: Record<string, number>;
   brandRates: Record<string, number>;
   brandSizes: Record<string, number>;
+  /** Category log-odds offset from the prior, shrunk with 5 pseudo-counts. */
+  categoryOffsets: Record<string, number>;
+  /** Same-brand token counts in the context set, for the sibling term. */
+  brandTokenCounts: Record<string, number>;
 }
 
 /** First word of the name, lower-cased: the brand a protocol's products share. */
@@ -463,7 +478,14 @@ export function oddsContext(protocols: SnapshotProtocol[]): OddsContext {
     brandSizes[k] = n;
     brandRates[k] = n <= 1 ? prior : shrunk(t, n, prior, 2);
   }
-  return { prior, categoryRates, chainRates, brandRates, brandSizes };
+  const categoryOffsets: Record<string, number> = {};
+  for (const [c, [t, n]] of cat) {
+    const r = shrunk(t, n, prior, 5);
+    categoryOffsets[c] = Math.log(r / (1 - r)) - Math.log(prior / (1 - prior));
+  }
+  const brandTokenCounts: Record<string, number> = {};
+  for (const [k, [t]] of br) brandTokenCounts[k] = t;
+  return { prior, categoryRates, chainRates, brandRates, brandSizes, categoryOffsets, brandTokenCounts };
 }
 
 export interface OddsModel {
@@ -494,6 +516,7 @@ export function oddsFeatures(
   ctx: OddsContext,
   terms: OddsTerm[],
   placebo?: Map<string, number>,
+  selfInContext = false,
 ): number[] {
   const age = ageDays(asOf, p.listed_at);
   const ageYears = age === null ? medianAgeYears : age / 365;
@@ -510,7 +533,14 @@ export function oddsFeatures(
   const namedChain = p.chains.some((c) => p.name.toLowerCase().includes(c.toLowerCase())) ? 1 : 0;
   const mainChainRate =
     p.chains.length === 0 ? ctx.prior : (ctx.chainRates[p.chains[0]!] ?? ctx.prior);
+  const sibTokens =
+    (ctx.brandTokenCounts[brandOf(p)] ?? 0) - (selfInContext && !isPreToken(p) ? 1 : 0);
   const all: Record<OddsTerm, number> = {
+    yearsAge: ageYears,
+    growthPp: p.change_7d === null ? 0 : Math.min(30, Math.max(-30, p.change_7d)),
+    catOff: ctx.categoryOffsets[p.category ?? 'null'] ?? 0,
+    sibAny: sibTokens > 0 ? 1 : 0,
+    yieldFam: /yield|curator|allocator|basis|farm/i.test(p.category ?? '') ? 1 : 0,
     lnAge,
     catRate: ctx.categoryRates[p.category ?? 'null'] ?? ctx.prior,
     growth,
@@ -578,7 +608,7 @@ export function fitOdds(
     .sort((a, b) => a - b);
   const medianAgeYears = ages.length > 0 ? ages[Math.floor(ages.length / 2)]! : 1;
   const ctx = oddsContext(protocols);
-  const feats = protocols.map((p) => oddsFeatures(p, asOf, medianAgeYears, ctx, terms, placebo));
+  const feats = protocols.map((p) => oddsFeatures(p, asOf, medianAgeYears, ctx, terms, placebo, true));
   const target = protocols.map((p) => (isPreToken(p) ? 0 : 1));
   const { means, scales, weights } = fitLogit(feats, target);
   return { means, scales, weights, medianAgeYears, terms: [...terms], context: ctx };
@@ -1053,7 +1083,7 @@ function oddsTests(
   const medianAgeYears = ages.length > 0 ? ages[Math.floor(ages.length / 2)]! : 1;
   const fitOn = (train: SnapshotProtocol[]) => {
     const ctx = oddsContext(train);
-    const feats = train.map((p) => oddsFeatures(p, asOf, medianAgeYears, ctx, terms, placebo));
+    const feats = train.map((p) => oddsFeatures(p, asOf, medianAgeYears, ctx, terms, placebo, true));
     const target = train.map((p) => (isPreToken(p) ? 0 : 1));
     return { ctx, fit: fitLogit(feats, target) };
   };
@@ -1261,7 +1291,8 @@ export function buildRadar(snapshot: Snapshot): { board: BoardRow[]; radar: Rada
   })();
   const oddsLadder: LadderRow[] = [];
   let oddsTerms: OddsTerm[] = [];
-  let curOdds = oddsTests(snapshot.protocols, snapshot.as_of, [], oddsPlacebo);
+  const peers = oddsPeers(snapshot);
+  let curOdds = oddsTests(peers, snapshot.as_of, [], oddsPlacebo);
   oddsLadder.push({
     label: 'Base rate',
     terms: [],
@@ -1272,7 +1303,7 @@ export function buildRadar(snapshot: Snapshot): { board: BoardRow[]; radar: Rada
   });
   for (const term of ODDS_CANDIDATES) {
     if (term === 'placebo') continue;
-    const trial = oddsTests(snapshot.protocols, snapshot.as_of, [...oddsTerms, term], oddsPlacebo);
+    const trial = oddsTests(peers, snapshot.as_of, [...oddsTerms, term], oddsPlacebo);
     const kept = trial.cvBrier < curOdds.cvBrier && trial.wfBrier < curOdds.wfBrier;
     oddsLadder.push({
       label: `+ ${term}`,
@@ -1288,7 +1319,7 @@ export function buildRadar(snapshot: Snapshot): { board: BoardRow[]; radar: Rada
     }
   }
   const placeboOdds = oddsTests(
-    snapshot.protocols,
+    peers,
     snapshot.as_of,
     [...oddsTerms, 'placebo'],
     oddsPlacebo,
@@ -1304,12 +1335,12 @@ export function buildRadar(snapshot: Snapshot): { board: BoardRow[]; radar: Rada
         ? 'WARNING — noise helped; the tests are not separating signal'
         : 'rejected — must not help',
   });
-  const odds = fitOdds(snapshot.protocols, snapshot.as_of, oddsTerms, oddsPlacebo);
-  const fullOdds = oddsTests(snapshot.protocols, snapshot.as_of, oddsTerms, oddsPlacebo);
-  const baseRate = snapshot.protocols.filter((p) => !isPreToken(p)).length / snapshot.protocols.length;
+  const odds = fitOdds(peers, snapshot.as_of, oddsTerms, oddsPlacebo);
+  const fullOdds = oddsTests(peers, snapshot.as_of, oddsTerms, oddsPlacebo);
+  const baseRate = peers.filter((p) => !isPreToken(p)).length / peers.length;
   const baseBrier = baseRate * (1 - baseRate) ** 2 + (1 - baseRate) * baseRate ** 2;
   const wfBaseBrier = (() => {
-    const dated = snapshot.protocols
+    const dated = peers
       .filter((p) => p.listed_at)
       .sort((a, b) => Date.parse(a.listed_at!) - Date.parse(b.listed_at!));
     const cut = dated[Math.floor(dated.length * 0.8)]!;
