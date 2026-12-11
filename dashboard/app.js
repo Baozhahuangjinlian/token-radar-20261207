@@ -1,5 +1,5 @@
-// Token Radar — v4 dashboard. Light, compact cover; the board is the first
-// thing a reader meets after the evidence. Model unchanged from v2 (lib/model.ts).
+// Token Radar — v6 dashboard. Light, compact cover; the board is the first
+// thing a reader meets after the evidence. Odds refitted on the 518 dated peers.
 (function () {
   'use strict';
   var R = window.RADAR;
@@ -53,8 +53,12 @@
   // record is the evidence the odds rest on.
   function bucketStats() {
     var bk = { '0-1': [0, 0], '1-2': [0, 0], '2-3': [0, 0], '3+': [0, 0] };
+    var EXC2 = { CEX: 1, Bridge: 1, 'Canonical Bridge': 1, 'Liquid Staking': 1, 'Liquid Restaking': 1, 'Restaked BTC': 1 };
     R.protocols.forEach(function (p) {
       if (!p.listed_at) return;
+      var pre = p.mcap_usd === null && p.gecko_id === null && p.symbol === null;
+      var rankable = pre && !EXC2[p.category || ''] && !/\s(V\d+(\.\d+)?|v\d+(\.\d+)?|\d+\.\d+)$/.test(p.name) && !/\b(wrapped|staked|staking)\b/i.test(p.name) && !/^(Binance|Coinbase|Bybit|Kraken|Bitget|OKX|Bitfinex|Gemini)\b/.test(p.name);
+      if (!rankable && pre) return;
       var a = (Date.parse(R.as_of + 'T00:00:00Z') - Date.parse(p.listed_at + 'T00:00:00Z')) / 86400000 / 365;
       var b = a < 1 ? '0-1' : a < 2 ? '1-2' : a < 3 ? '2-3' : '3+';
       bk[b][1]++;
@@ -125,9 +129,9 @@
   $('oddsLadder').innerHTML = ladderTable(V.odds_ladder, 'Ten-fold', 'Walk-forward');
   (function () {
     var rows = V.odds_ladder, bi = -1;
-    rows.forEach(function (r, i) { if (r.label === '+ brandRate') bi = i; });
-    var lift = bi > 0 ? ' The brand term — the share of a protocol\u2019s same-brand products that already record a token — is the single biggest lift, from ' + rows[bi - 1].test_a + ' to ' + rows[bi].test_a + ' ten-fold.' : '';
-    $('oddsNote').textContent = 'Brier score on the peers\u2019 record (lower is better).' + lift + ' Size alone barely matters, and log TVL is tried and not kept.';
+    rows.forEach(function (r, i) { if (r.label === '+ sibAny') bi = i; });
+    var lift = bi > 0 ? ' The sibling term — a same-brand product already records a token — is the single biggest lift, from ' + rows[bi - 1].test_a + ' to ' + rows[bi].test_a + ' ten-fold.' : '';
+    $('oddsNote').textContent = 'Brier score on the 518 dated peers that could rank or already record a token (lower is better).' + lift;
   })();
   $('recordPanel').innerHTML =
     '<h3>The record behind the odds</h3>' +
@@ -135,7 +139,7 @@
     ['0-1', '1-2', '2-3', '3+'].map(function (b) {
       return '<tr><td>' + (b === '0-1' ? 'Under a year' : b === '1-2' ? '1–2 years' : b === '2-3' ? '2–3 years' : 'Over 3 years') + '</td><td class="num">' + BK[b][1] + '</td><td class="num">' + Math.round(BK[b][0] / Math.max(1, BK[b][1]) * 100) + '%</td></tr>';
     }).join('') + '</tbody></table>' +
-    '<p class="fine">Dated peers only, from the snapshot on this page. Age carries the odds — lnAge is the first term the ladder keeps — and the category rate is read through it: a young category&rsquo;s low rate is its youth, not its prospects. The odds are this record, not a forecast of an issuance date.</p>';
+    '<p class="fine">Dated peers only, from the snapshot on this page. Age carries the odds — years listed is the first term the ladder keeps — and size, growth, the category offset and a token-recording sibling carry the rest. The odds are this record, not a forecast of an issuance date.</p>';
   $('rangePanel').innerHTML = '<table><thead><tr><th>Band (stated)</th><th>Leave-one-out</th><th>Walk-forward</th></tr></thead><tbody>' +
     '<tr><td>P25–P75 (50%)</td><td class="num">' + Math.round(V.range_loo_p50 * 100) + '%</td><td class="num">' + Math.round(V.range_wf_p50 * 100) + '%</td></tr>' +
     '<tr><td>P10–P90 (80%)</td><td class="num">' + Math.round(V.range_loo_p80 * 100) + '%</td><td class="num">' + Math.round(V.range_wf_p80 * 100) + '%</td></tr>' +
@@ -268,10 +272,17 @@
     function fitted(p) {
       return Math.pow(10, design(p, catAdj, medLnAge).reduce(function (t, v, j) { return t + v * fullBeta[j]; }, 0));
     }
-    // Odds: context from all protocols, logistic gradient descent.
+    // Odds: context from the 518 dated peers, logistic gradient descent.
+    var VER = /\s(V\d+(\.\d+)?|v\d+(\.\d+)?|\d+\.\d+)$/;
+    var WRAP = /\b(wrapped|staked|staking)\b/i;
+    var EXN = /^(Binance|Coinbase|Bybit|Kraken|Bitget|OKX|Bitfinex|Gemini)\b/;
+    function rankable(p) {
+      return isPre(p) && !EXC[p.category || ''] && !VER.test(p.name) && !WRAP.test(p.name) && !EXN.test(p.name);
+    }
+    var peers = R.protocols.filter(function (p) { return p.listed_at && (rankable(p) || !isPre(p)); });
     var ctx = (function () {
       var prior = 0, cat = {}, ch = {}, br = {};
-      R.protocols.forEach(function (p) {
+      peers.forEach(function (p) {
         var has = isPre(p) ? 0 : 1; prior += has;
         var c = p.category || 'null';
         var s = cat[c] || (cat[c] = [0, 0]); s[1]++; s[0] += has;
@@ -281,21 +292,25 @@
         var k2 = brandOf(p);
         var u = br[k2] || (br[k2] = [0, 0]); u[1]++; u[0] += has;
       });
-      prior /= Math.max(1, R.protocols.length);
+      prior /= Math.max(1, peers.length);
       function shr(s) { return s ? (s[0] + 5 * prior) / (s[1] + 5) : prior; }
-      var catR = {}, chR = {}, brR = {}, brN = {};
-      Object.keys(cat).forEach(function (c) { catR[c] = shr(cat[c]); });
+      var catR = {}, chR = {}, brR = {}, brN = {}, catOff = {}, brTok = {};
+      Object.keys(cat).forEach(function (c) {
+        catR[c] = shr(cat[c]);
+        catOff[c] = Math.log(catR[c] / (1 - catR[c])) - Math.log(prior / (1 - prior));
+      });
       Object.keys(ch).forEach(function (c) { chR[c] = shr(ch[c]); });
       Object.keys(br).forEach(function (k2) {
         brN[k2] = br[k2][1];
         brR[k2] = br[k2][1] <= 1 ? prior : (br[k2][0] + 2 * prior) / (br[k2][1] + 2);
+        brTok[k2] = br[k2][0];
       });
-      return { prior: prior, catR: catR, chR: chR, brR: brR, brN: brN };
+      return { prior: prior, catR: catR, chR: chR, brR: brR, brN: brN, catOff: catOff, brTok: brTok };
     })();
-    var ages = R.protocols.map(function (p) { return ageDays(p.listed_at); }).filter(function (a) { return a !== null; }).map(function (a) { return a / 365; }).sort(function (a, b) { return a - b; });
+    var ages = peers.map(function (p) { return ageDays(p.listed_at); }).filter(function (a) { return a !== null; }).map(function (a) { return a / 365; }).sort(function (a, b) { return a - b; });
     var medAge = ages.length ? ages[Math.floor(ages.length / 2)] : 1;
     var oTerms = R.odds.terms;
-    function oFeats(p) {
+    function oFeats(p, selfIn) {
       var a = ageDays(p.listed_at);
       var ageY = a === null ? medAge : a / 365;
       var lnA = Math.log1p(ageY);
@@ -303,7 +318,13 @@
       var g = p.change_7d === null ? 0 : Math.min(30, Math.max(-30, p.change_7d)) / 100;
       var lCh = Math.log10(p.chains.length + 1);
       var chR = p.chains.length === 0 ? ctx.prior : p.chains.reduce(function (t, c) { return t + (ctx.chR[c] || ctx.prior); }, 0) / p.chains.length;
+      var sibTok = (ctx.brTok[brandOf(p)] || 0) - (selfIn && !isPre(p) ? 1 : 0);
       var all = {
+        yearsAge: ageY,
+        growthPp: p.change_7d === null ? 0 : Math.min(30, Math.max(-30, p.change_7d)),
+        catOff: ctx.catOff[p.category || 'null'] || 0,
+        sibAny: sibTok > 0 ? 1 : 0,
+        yieldFam: /yield|curator|allocator|basis|farm/i.test(p.category || '') ? 1 : 0,
         lnAge: lnA, catRate: ctx.catR[p.category || 'null'] || ctx.prior, growth: g,
         logChains: lCh, chainRate: chR, brandRate: ctx.brR[brandOf(p)] || ctx.prior,
         namedChain: p.chains.some(function (c) { return p.name.toLowerCase().indexOf(c.toLowerCase()) >= 0; }) ? 1 : 0,
@@ -316,8 +337,8 @@
       return oTerms.map(function (t) { return all[t]; });
     }
     function sig(z) { if (z >= 0) return 1 / (1 + Math.exp(-z)); var e = Math.exp(z); return e / (1 + e); }
-    var X = R.protocols.map(oFeats);
-    var Y = R.protocols.map(function (p) { return isPre(p) ? 0 : 1; });
+    var X = peers.map(function (p) { return oFeats(p, true); });
+    var Y = peers.map(function (p) { return isPre(p) ? 0 : 1; });
     var n = X.length, d = X[0].length;
     var means = X[0].map(function (_, j) { return X.reduce(function (t, r) { return t + r[j]; }, 0) / n; });
     var scales = X[0].map(function (_, j) {
@@ -550,6 +571,8 @@
   }
 
   var TERM_NAMES = {
+    yearsAge: 'Years listed', growthPp: '7-day growth (pp)', catOff: 'Category offset (shrunken)',
+    sibAny: 'Sibling already records a token', yieldFam: 'Yield-family category',
     lnAge: 'No-token age, ln(1+years)', catRate: 'Category token rate', growth: '7-day growth (±30%)',
     logChains: 'Chain count, ln', chainRate: 'Chain token rate', brandRate: 'Brand token rate',
     namedChain: 'Named for its own chain', lnTvl: 'Size, ln TVL', noDate: 'No listing date',
@@ -649,7 +672,7 @@
       '<h3>The value model</h3>' +
       '<p>Expected value = <code>fitted token value × token odds</code>. The fitted value is a Huber-robust log-log regression of market cap on TVL over the ' + R.curve.n + ' priced comps: <code>log10(mcap) = ' + C.intercept + ' + ' + C.slope + ' × log10(TVL) + ' + C.chain_coef + ' × log10(chains+1)</code>. Bridge, CEX, liquid-staking and restaking tokens trade in another regime, so they are set aside, never fitted on. Five extra terms were tried and only the chain count survived both held-out tests. The flat 0.25× TVL misses by ×' + V.flat_median_miss + ' / ×' + V.flat_wf_miss + ' against this curve&rsquo;s ×' + V.curve_median_miss + ' / ×' + V.curve_wf_miss + '.</p>' +
       '<h3>The odds</h3>' +
-      '<p>A logistic fit on all ' + L.protocols_total + ' protocols: P(records a token | ' + R.odds.terms.join(', ') + '). Fifteen candidates were tried in order and nine kept, each only because it lowered the Brier score on both held-out tests. Age carries it — ' + BR[0] + '% under a year old record a token, ' + BR[3] + '% over three years do — and the brand term carries the rest. Size alone barely matters; log TVL is tried and not kept. Held out: AUC ' + V.odds_auc + ', Brier ' + V.odds_brier + ' ten-fold; AUC ' + V.odds_wf_auc + ', Brier ' + V.odds_wf_brier + ' walk-forward. The odds are the peers&rsquo; record, not a forecast of an issuance date.</p>' +
+      '<p>A logistic fit on the 518 dated peers that could rank or already record a token (327 record one): P(records a token | ' + R.odds.terms.join(', ') + '). Eighteen candidates were tried in order; each kept term lowered the Brier score on both held-out tests. Age carries it — ' + BR[0] + '% under a year old record a token, ' + BR[3] + '% over three years do — and a token-recording sibling is the biggest single lift. Held out: AUC ' + V.odds_auc + ', Brier ' + V.odds_brier + ' ten-fold; AUC ' + V.odds_wf_auc + ', Brier ' + V.odds_wf_brier + ' walk-forward. The odds are the peers&rsquo; record, not a forecast of an issuance date.</p>' +
       '<h3>Rank ranges and value bands</h3>' +
       '<p>Each row&rsquo;s rank range is its 10th–90th percentile rank across 200 seeded bootstrap resamples of the priced comps. The implied-value band is predictive: each resample&rsquo;s fitted value plus one residual drawn from that resample&rsquo;s own peers. The bands hold as stated leave-one-out (' + Math.round(V.range_loo_p50 * 100) + '% / ' + Math.round(V.range_loo_p80 * 100) + '%) and a little under walk-forward (' + Math.round(V.range_wf_p50 * 100) + '% / ' + Math.round(V.range_wf_p80 * 100) + '%) — the newest tokens run wider.</p>' +
       '<h3>The ledger — all ' + L.protocols_total + ' protocols accounted for</h3>' +
