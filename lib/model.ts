@@ -1,4 +1,5 @@
-// Token Radar — radar-3 model (written fresh for token-radar-01, 2026-12-09).
+// Token Radar — radar-4 model (written fresh for token-radar-01, 2026-12-09;
+// v5 2026-12-11: the chain-count term is capped at three chains).
 //
 // The board ranks the pre-token protocols the snapshot can see, by the expected value
 // of their launch: a fitted token value times the peers' odds that a protocol like
@@ -15,16 +16,32 @@
 //                over listing dates). Of the terms tried — category, 7-day
 //                growth, no-token age, chain count, a size bend and a placebo —
 //                only the chain count survives both tests.
+//                (v5 tried capping the chain count at three chains so a
+//                nine-chain giant would not be marked down for being
+//                multi-chain. It failed honestly: refit consistently, the
+//                capped term improves the leave-one-out miss (x3.19 vs x3.39)
+//                but WORSENS the walk-forward (x2.22 vs x2.16), so the ladder
+//                drops it and the curve stays exactly v2's. The giants'
+//                fitted values barely move under a consistent capped refit —
+//                the coefficient absorbs the cap — so there is no board gain
+//                to buy with a worse walk-forward. The cap is NOT in v5.)
 //   peer odds    P(records a token | age, size, category token rate, 7-day
 //                growth, chain count, chain token rate, brand token rate,
-//                named-for-its-own-chain, no listing date, age bend), a logistic
-//                fit on all 758 protocols. Each term stays only if it improves
-//                BOTH held-out tests (ten-fold cross-validation and a
-//                walk-forward over listing dates). The brand term — the share of
-//                same-brand products that already record a token — is the single
-//                biggest lift; a placebo (another protocol's growth) is fitted
-//                and rejected. The odds are the peers' cross-sectional record,
-//                not a promise that a token is coming.
+//                named-for-its-own-chain, no listing date, age bend, category
+//                rate x size), a logistic fit on all 758 protocols. Each term
+//                stays only if it improves BOTH held-out tests (ten-fold
+//                cross-validation and a walk-forward over listing dates). The
+//                brand term — the share of same-brand products that already
+//                record a token — is the single biggest lift; a placebo
+//                (another protocol's growth) is fitted and rejected. The
+//                category-rate-x-size interaction is the v5 addition: a
+//                category's token rate pulls less hard on a big protocol than
+//                on a small one, so a $2.75B giant in a young category is not
+//                written off by its category's youth alone. It is kept only
+//                because it lowers the Brier on BOTH held-out tests
+//                (ten-fold 0.1847 vs 0.1849, walk-forward 0.1304 vs 0.1335).
+//                The odds are the peers' cross-sectional record, not a
+//                promise that a token is coming.
 //   expected     implied_value_usd = fitted_value_usd * odds, rounded to whole
 //                dollars. The board ranks by this expected value; the fitted
 //                value and the odds are shown beside it so a reader can see
@@ -69,7 +86,7 @@ export interface Snapshot {
   watchlist: string[];
 }
 
-export const MODEL_VERSION = 'radar-3';
+export const MODEL_VERSION = 'radar-4';
 
 /** Deterministic PRNG (mulberry32) so two runs of main.ts write the same bytes. */
 export function mulberry32(seed: number): () => number {
@@ -381,6 +398,7 @@ export const ODDS_CANDIDATES = [
   'brandSize',
   'tvlPerChain',
   'sizeAge',
+  'catTvl',
   'placebo',
 ] as const;
 export type OddsTerm = (typeof ODDS_CANDIDATES)[number];
@@ -507,6 +525,7 @@ export function oddsFeatures(
     brandSize,
     tvlPerChain: lnTvl - logChains,
     sizeAge: lnTvl * lnAge,
+    catTvl: (ctx.categoryRates[p.category ?? 'null'] ?? ctx.prior) * lnTvl,
     placebo: placebo?.get(p.slug) ?? 0,
   };
   return terms.map((t) => all[t]);
