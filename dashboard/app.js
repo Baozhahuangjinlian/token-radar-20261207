@@ -310,7 +310,8 @@
         lnTvl: lnT, noDate: a === null ? 1 : 0, ageBend: lnA * lnA,
         mainChainRate: p.chains.length === 0 ? ctx.prior : (ctx.chR[p.chains[0]] || ctx.prior),
         brandSize: Math.log1p((ctx.brN[brandOf(p)] || 1) - 1),
-        tvlPerChain: lnT - lCh, sizeAge: lnT * lnA, placebo: 0,
+        tvlPerChain: lnT - lCh, sizeAge: lnT * lnA,
+        catTvl: (ctx.catR[p.category || 'null'] || ctx.prior) * lnT, placebo: 0,
       };
       return oTerms.map(function (t) { return all[t]; });
     }
@@ -648,7 +649,7 @@
       '<h3>The value model</h3>' +
       '<p>Expected value = <code>fitted token value × token odds</code>. The fitted value is a Huber-robust log-log regression of market cap on TVL over the ' + R.curve.n + ' priced comps: <code>log10(mcap) = ' + C.intercept + ' + ' + C.slope + ' × log10(TVL) + ' + C.chain_coef + ' × log10(chains+1)</code>. Bridge, CEX, liquid-staking and restaking tokens trade in another regime, so they are set aside, never fitted on. Five extra terms were tried and only the chain count survived both held-out tests. The flat 0.25× TVL misses by ×' + V.flat_median_miss + ' / ×' + V.flat_wf_miss + ' against this curve&rsquo;s ×' + V.curve_median_miss + ' / ×' + V.curve_wf_miss + '.</p>' +
       '<h3>The odds</h3>' +
-      '<p>A logistic fit on all ' + L.protocols_total + ' protocols: P(records a token | ' + R.odds.terms.join(', ') + '). Fourteen candidates were tried in order and eight kept, each only because it lowered the Brier score on both held-out tests. Age carries it — ' + BR[0] + '% under a year old record a token, ' + BR[3] + '% over three years do — and the brand term carries the rest. Size alone barely matters; log TVL is tried and not kept. Held out: AUC ' + V.odds_auc + ', Brier ' + V.odds_brier + ' ten-fold; AUC ' + V.odds_wf_auc + ', Brier ' + V.odds_wf_brier + ' walk-forward. The odds are the peers&rsquo; record, not a forecast of an issuance date.</p>' +
+      '<p>A logistic fit on all ' + L.protocols_total + ' protocols: P(records a token | ' + R.odds.terms.join(', ') + '). Fifteen candidates were tried in order and nine kept, each only because it lowered the Brier score on both held-out tests. Age carries it — ' + BR[0] + '% under a year old record a token, ' + BR[3] + '% over three years do — and the brand term carries the rest. Size alone barely matters; log TVL is tried and not kept. Held out: AUC ' + V.odds_auc + ', Brier ' + V.odds_brier + ' ten-fold; AUC ' + V.odds_wf_auc + ', Brier ' + V.odds_wf_brier + ' walk-forward. The odds are the peers&rsquo; record, not a forecast of an issuance date.</p>' +
       '<h3>Rank ranges and value bands</h3>' +
       '<p>Each row&rsquo;s rank range is its 10th–90th percentile rank across 200 seeded bootstrap resamples of the priced comps. The implied-value band is predictive: each resample&rsquo;s fitted value plus one residual drawn from that resample&rsquo;s own peers. The bands hold as stated leave-one-out (' + Math.round(V.range_loo_p50 * 100) + '% / ' + Math.round(V.range_loo_p80 * 100) + '%) and a little under walk-forward (' + Math.round(V.range_wf_p50 * 100) + '% / ' + Math.round(V.range_wf_p80 * 100) + '%) — the newest tokens run wider.</p>' +
       '<h3>The ledger — all ' + L.protocols_total + ' protocols accounted for</h3>' +
