@@ -20,18 +20,19 @@ finds below the $50M floor and 20 off-list above it — by the expected value of
   survived both held-out tests. The value band is predictive — each bootstrap draw adds a
   residual sampled from that refit's own peers — and holds 50% / 78% leave-one-out against
   its stated 50% / 80%.
-- **Token odds.** A logistic fit on all 758 protocols: P(records a token | no-token age,
-  category token rate, 7-day growth, chain count, chain token rate, brand token rate,
-  named for its own chain, brand size, category rate × size). Fifteen candidates were
-  tried in order and nine kept, each only because it lowered the Brier score on both
-  held-out tests — ten-fold cross-validation and a walk-forward over listing dates. Age
-  carries it — 33% of protocols under a year old record a token, 79% of those over three
-  years do — and the brand term carries the rest. The v5 addition is the category-rate ×
-  size interaction: a category's token rate pulls less hard on a big protocol than on a
-  small one, so a $2.75B giant in a young category is not written off by its category's
-  youth alone. Held-out AUC 0.800 / Brier 0.185 ten-fold, AUC 0.855 / Brier 0.130
-  walk-forward. Size alone barely matters; log TVL is tried and not kept. The odds are the
-  peers' cross-sectional record, never a prediction of an issuance date.
+- **Token odds.** A logistic fit on the 518 dated peers that could rank or already
+  record a token (327 record one; bridges, CEX and staking forms are not peers a board
+  row could become, and undated rows carry no age record): P(records a token | years
+  listed, size, 7-day growth, category offset, a same-brand sibling already recording
+  a token, brand size, age bend). Eighteen candidates were tried in order and seven
+  kept, each only because it lowered the Brier score on both held-out tests — ten-fold
+  cross-validation and a walk-forward over listing dates. Age carries it — 39% of
+  peers under a year old record a token, 92% of those over three years do — and the
+  sibling term is the single biggest lift. The category offset is the category's token
+  rate as a shrunken log-odds difference from the peer base rate, read from the
+  training peers only in every held-out test. Held-out AUC 0.869 / Brier 0.142
+  ten-fold, AUC 0.884 / Brier 0.131 walk-forward. The odds are the peers'
+  cross-sectional record, never a prediction of an issuance date.
 - **Expected value = fitted value × odds.** Each row also shows its bootstrap rank range
   (200 seeded resamples of the comps), its P25–P75 implied-value band, and a costed
   six-step farm plan with capital, gas and time.
@@ -50,8 +51,8 @@ live; each row opens a detail view with its model breakdown and farm plan, and t
 live-token set aside and the method-and-ledger page account for all 758 protocols. Farm
 economics are pro-rata: (ticket / TVL) of 7.5% of the expected launch value, gas priced at
 the cheapest chain's typical fee, six transactions; the T-bill carry (4% a year) is a
-separate hurdle, not hidden in the net. At a $5,000 ticket over 12 weeks: 35 FARM, 113
-MARGINAL, 50 SKIP.
+separate hurdle, not hidden in the net. At a $5,000 ticket over 12 weeks: 38 FARM, 137
+MARGINAL, 23 SKIP.
 
 ## Run it
 
