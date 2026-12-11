@@ -22,11 +22,14 @@ finds below the $50M floor and 20 off-list above it — by the expected value of
   its stated 50% / 80%.
 - **Token odds.** A logistic fit on all 758 protocols: P(records a token | no-token age,
   category token rate, 7-day growth, chain count, chain token rate, brand token rate,
-  named for its own chain, brand size). Fourteen candidates were tried in order and eight
-  kept, each only because it lowered the Brier score on both held-out tests — ten-fold
-  cross-validation and a walk-forward over listing dates. Age carries it — 32% of protocols
-  under a year old record a token, 79% of those over three years do — and the brand term
-  carries the rest. Held-out AUC 0.800 / Brier 0.185 ten-fold, AUC 0.845 / Brier 0.134
+  named for its own chain, brand size, category rate × size). Fifteen candidates were
+  tried in order and nine kept, each only because it lowered the Brier score on both
+  held-out tests — ten-fold cross-validation and a walk-forward over listing dates. Age
+  carries it — 33% of protocols under a year old record a token, 79% of those over three
+  years do — and the brand term carries the rest. The v5 addition is the category-rate ×
+  size interaction: a category's token rate pulls less hard on a big protocol than on a
+  small one, so a $2.75B giant in a young category is not written off by its category's
+  youth alone. Held-out AUC 0.800 / Brier 0.185 ten-fold, AUC 0.855 / Brier 0.130
   walk-forward. Size alone barely matters; log TVL is tried and not kept. The odds are the
   peers' cross-sectional record, never a prediction of an issuance date.
 - **Expected value = fitted value × odds.** Each row also shows its bootstrap rank range
@@ -47,7 +50,7 @@ live; each row opens a detail view with its model breakdown and farm plan, and t
 live-token set aside and the method-and-ledger page account for all 758 protocols. Farm
 economics are pro-rata: (ticket / TVL) of 7.5% of the expected launch value, gas priced at
 the cheapest chain's typical fee, six transactions; the T-bill carry (4% a year) is a
-separate hurdle, not hidden in the net. At a $5,000 ticket over 12 weeks: 37 FARM, 111
+separate hurdle, not hidden in the net. At a $5,000 ticket over 12 weeks: 35 FARM, 113
 MARGINAL, 50 SKIP.
 
 ## Run it
